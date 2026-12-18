@@ -3,10 +3,10 @@
   "name": "pubg-cafe-api",
   "version": "1.0.0",
   "private": true,
-  "description": "PUBG Cafe Cloudflare backend",
+  "type": "module",
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^9.0.0"
+    "mongodb": "^6.15.0"
   }
 }
