@@ -174,7 +174,7 @@ nav .mini img{width:clamp(30px,7vh,48px);height:clamp(30px,7vh,48px)}
  <canvas id="fx"></canvas><div class="fog"></div><div class="fog b"></div><div class="scan"></div>
  <div class="logo"><div class="lgw"></div><p class="tag">Orders. Stock. Profit.</p></div>
  <button class="start" id="startBtn">TAP TO START</button>
- <div id="pinBox"><input id="pin" type="password" maxlength="30" placeholder="Password" autocomplete="off"><small id="pinErr"></small></div>
+ <div id="pinBox"><input id="pin" type="password" maxlength="30" placeholder="Shared login password" autocomplete="current-password"><small id="pinErr"></small></div>
 </div>
 
 <div id="load" class="screen"><div class="fog"></div>
@@ -202,11 +202,26 @@ nav .mini img{width:clamp(30px,7vh,48px);height:clamp(30px,7vh,48px)}
 
 <script>
 const $=s=>document.querySelector(s),L=localStorage;
-let S=JSON.parse(L.cc||'null')||{p:[],o:[],tn:'1,2,3,4,5,6,7,8',ph:[],pin:'jhansi@118',id:1,theme:'dark'};
-S.o.forEach(o=>{if(o.paid===undefined)o.paid=o.done||0});
-const save=()=>L.cc=JSON.stringify(S);
-S.kh=S.kh||[];S.lk=S.lk||{};if(S.pin==='1234')S.pin='jhansi@118';for(const k in S.lk)if(S.lk[k]==='1234')S.lk[k]='jhansi@118';S.nc=S.nc||[];S.sc=S.sc||[];S.kh.forEach(k=>{k.mode='post'});if(S.lk.set===undefined)S.lk.set=S.pin;
-{let mx=Math.max(0,...S.o.map(o=>o.no||0));S.o.filter(o=>!o.no).sort((a,b)=>a.t-b.t).forEach(o=>o.no=++mx);S.on=mx}
+const API_BASE='https://YOUR-BACKEND.onrender.com'; // Replace after deploying the Render Web Service.
+let S={p:[],o:[],tn:'1,2,3,4,5,6,7,8',ph:[],id:1,theme:'dark'};
+let apiToken=sessionStorage.getItem('pubgcafe_token')||'',saveTimer=null,saveBusy=false,saveAgain=false;
+const defaultState=()=>({p:[],o:[],tn:'1,2,3,4,5,6,7,8',ph:[],id:1,theme:'dark'});
+function normalizeState(){
+ S=S||defaultState();S.p=S.p||[];S.o=S.o||[];S.tn=S.tn||'1,2,3,4,5,6,7,8';S.ph=S.ph||[];S.id=S.id||1;S.theme=S.theme||'dark';
+ S.o.forEach(o=>{if(o.paid===undefined)o.paid=o.done||0});S.kh=S.kh||[];S.lk=S.lk||{};S.nc=S.nc||[];S.sc=S.sc||[];S.kh.forEach(k=>{k.mode='post'});
+ if(S.lk.set===undefined)S.lk.set='';delete S.pin;
+ let mx=Math.max(0,...S.o.map(o=>o.no||0));S.o.filter(o=>!o.no).sort((a,b)=>a.t-b.t).forEach(o=>o.no=++mx);S.on=mx;
+}
+function apiHeaders(){return {'Content-Type':'application/json',...(apiToken?{Authorization:'Bearer '+apiToken}:{})}}
+async function apiRequest(path,opts={}){const r=await fetch(API_BASE+path,{...opts,headers:{...apiHeaders(),...(opts.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||'Server request failed');return d}
+const save=()=>{L.cc=JSON.stringify(S);clearTimeout(saveTimer);saveTimer=setTimeout(pushState,500)};
+async function pushState(){if(!apiToken)return;if(saveBusy){saveAgain=true;return}saveBusy=true;try{await apiRequest('/api/state',{method:'PUT',body:JSON.stringify({state:S})})}catch(e){toast('Cloud save failed: '+e.message)}finally{saveBusy=false;if(saveAgain){saveAgain=false;pushState()}}}
+async function authenticate(){const password=$('#pin').value;if(!password)return;$('#pinErr').textContent='Connecting…';try{
+ const a=await apiRequest('/api/login',{method:'POST',headers:{},body:JSON.stringify({password})});apiToken=a.token;sessionStorage.setItem('pubgcafe_token',apiToken);
+ const d=await apiRequest('/api/state');const local=JSON.parse(L.cc||'null');
+ if(d.state){S=d.state}else{S=local||defaultState();normalizeState();await apiRequest('/api/state',{method:'PUT',body:JSON.stringify({state:S})})}
+ normalizeState();L.cc=JSON.stringify(S);boot();
+ }catch(e){$('#pinErr').textContent=e.message==='Invalid password'?'Wrong password. Try again.':e.message;$('#pin').value='';}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tables=()=>S.tn.split(',').map(x=>x.trim()).filter(Boolean);
 const rs=n=>'₹'+(Math.round(n*100)/100);
@@ -275,7 +290,7 @@ function gear(n,rb,rt,rh){
 for(let i=0;i<80;i++)ps.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*2+.5,v:Math.random()*.7+.2});
 (function f(){x.clearRect(0,0,W,H);ps.forEach(p=>{p.y-=p.v;p.x+=Math.sin(p.y/40)*.3;if(p.y<0){p.y=H;p.x=Math.random()*W}x.fillStyle='rgba(255,199,51,'+(p.y/H*.75)+')';x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()});requestAnimationFrame(f)})()})();
 $('#startBtn').onclick=e=>{e.target.style.display='none';$('#pinBox').style.display='block';$('#pin').focus()};
-$('#pin').onkeydown=e=>{if(e.key!=='Enter')return;if($('#pin').value===S.pin)boot();else{$('#pinErr').textContent='Wrong PIN. Try again.';$('#pin').value=''}};
+$('#pin').onkeydown=e=>{if(e.key==='Enter')authenticate()};
 function boot(){
  $('#login').classList.remove('on');$('#load').classList.add('on');
  const tips=['Check stock before you open the counter.','Ask guests for a phone number. It is optional.','Deliver the oldest order first.','Restock loose cigarettes by the stick.'];
@@ -291,7 +306,7 @@ function askLock(p){modal(`<h3>${LKN[p]} is locked</h3><input id=lkp type=passwo
 function lkGo(p){if($('#lkp').value===S.lk[p]){ul[p]=1;closeM();go(p)}else{toast('Wrong PIN');$('#lkp').value=''}}
 function setThm(){$('#thm').textContent=document.body.classList.contains('light')?'Dark':'Light'}
 $('#thm').onclick=()=>{document.body.classList.toggle('light');S.theme=document.body.classList.contains('light')?'light':'dark';save();setThm()};
-function askExit(){modal('<h3>Do you want to exit?</h3><p style="color:var(--m);margin-top:6px">Your data stays saved on this device.</p><div class=btns><button onclick="closeM()">No, stay</button><button class=y onclick="doExit()">Yes, exit</button></div>')}
+function askExit(){modal('<h3>Do you want to exit?</h3><p style="color:var(--m);margin-top:6px">Your data is saved to the shared cloud database.</p><div class=btns><button onclick="closeM()">No, stay</button><button class=y onclick="doExit()">Yes, exit</button></div>')}
 function doExit(){closeM();$('#app').classList.remove('on');$('#bye').classList.add('on');try{window.close()}catch(e){}}
 
 
@@ -773,10 +788,10 @@ function set(){
  $('#main').innerHTML=`<div class=page><div class=card><h3>Tables</h3><p style="color:var(--m);margin-bottom:8px">Type table names or numbers separated by commas.</p><input id=tn style="width:100%" value="${esc(S.tn)}"><div style="margin-top:8px"><button class=go onclick="saveT()">Save tables</button></div></div>
  <div class=card><h3>Page locks</h3><p style="color:var(--m);margin-bottom:8px">Give Khatha, Reports and Products their own PIN. The PIN is asked each time that page is opened. Leave a page without a PIN to keep it open.</p>${[['kha','Khatha'],['rep','Reports'],['stock','Products (edit products)'],['set','Setup']].map(([k,nm])=>`<div class=row style="align-items:center;margin-top:8px;flex-wrap:nowrap"><b style="flex:1">${nm}</b><span class="badge ${S.lk[k]?'ok':''}">${S.lk[k]?'LOCKED':'OPEN'}</span><button class=go onclick="lkM('${k}')">${S.lk[k]?'Change / remove':'Set PIN'}</button></div>`).join('')}</div>
  <div class=card><h3>Order numbers</h3><p style="color:var(--m);margin-bottom:8px">Order numbers start again from 1 every day at the time you choose. Next order will be #${(ordSync(),S.ond.n+1)}.</p><div class=row style="align-items:center"><small style="color:var(--m)">Restart at</small><input id=rt type=time value="${S.rt||'00:00'}"><button class=go onclick="saveRt()">Save time</button><button onclick="ordReset()">Restart numbers now</button></div></div>
- <div class=card><h3>Login PIN</h3><div class=row><input id=np type=password maxlength=30 placeholder="New PIN"><button class=go onclick="saveP()">Change PIN</button></div></div>
+ <div class=card><h3>Shared login password</h3><p style="color:var(--m);margin-bottom:8px">Changes the shared password for everyone. There are no admin accounts.</p><div class=fg><input id=opw type=password placeholder="Current password" autocomplete="current-password"><input id=np type=password maxlength=100 placeholder="New password" autocomplete="new-password"><button class=go onclick="saveP()">Change password</button></div></div>
  <div class=card><h3>Saved phone numbers (${S.ph.length})</h3><p style="color:var(--m);margin-bottom:8px;word-break:break-all">${S.ph.map(esc).join(', ')||'None yet.'}</p><button class=go onclick="navigator.clipboard&&navigator.clipboard.writeText(S.ph.join('\\n'));toast('Copied')">Copy all numbers</button></div>
  <div class=card><h3>Backup</h3><p style="color:var(--m);margin-bottom:8px">Save a copy of all products, orders, khatha and settings. Restore it in any new version of this app.</p><div class=row><button class=go onclick="exportD()">Download backup</button><label class=go style="cursor:pointer">Restore backup<input type=file accept=".json,application/json" hidden onchange="importD(this)"></label></div></div>
- <div class=card><h3>Reset</h3><button class=go style="background:var(--r);color:#fff" onclick="if(confirm('Erase all products, orders, khatha and numbers?')){localStorage.removeItem('cc');location.reload()}">Erase all data</button></div></div>`;
+ <div class=card><h3>Reset</h3><button class=go style="background:var(--r);color:#fff" onclick="if(confirm('Erase all products, orders, khatha and numbers from the shared café database?')){S=defaultState();save();location.reload()}">Erase all data</button></div></div>`;
 }
 function saveRt(){S.rt=$('#rt').value||'00:00';S.ond=null;ordSync();save();toast('Order numbers restart at '+S.rt);set()}
 function ordReset(){if(!confirm('Start order numbers again from #1 now?'))return;S.ond={k:bkey(Date.now()),n:0};save();toast('Next order will be #1');set()}
@@ -789,5 +804,5 @@ function lkSave(k,rm){
 function exportD(){const b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pubg-cafe-backup.json';a.click()}
 function importD(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.p)||!Array.isArray(d.o))throw 0;S=d;save();location.reload()}catch(e){toast('Not a valid backup file')}};r.readAsText(f)}
 function saveT(){const v=$('#tn').value.replace(/['"<>]/g,'').trim();if(!v)return toast('Enter at least one table');S.tn=v;tbl=null;save();toast('Tables saved')}
-function saveP(){const v=$('#np').value.trim();if(v.length<4)return toast('PIN needs 4 or more characters');S.pin=v;save();toast('PIN changed')}
+async function saveP(){const oldPassword=$('#opw').value,newPassword=$('#np').value;if(newPassword.length<8)return toast('Use at least 8 characters');try{const d=await apiRequest('/api/change-password',{method:'POST',body:JSON.stringify({oldPassword,newPassword})});apiToken=d.token;sessionStorage.setItem('pubgcafe_token',apiToken);$('#opw').value='';$('#np').value='';toast('Shared password changed')}catch(e){toast(e.message)}}
 </script></body></html>
