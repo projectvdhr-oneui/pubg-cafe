@@ -4,6 +4,9 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat"],
+"vars": {
+  "FRONTEND_ORIGIN": "https://winter-wave-cda3.vdhru118.workers.dev"
+},
   "durable_objects": {
     "bindings": [
       {
