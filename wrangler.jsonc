@@ -1,7 +1,6 @@
-
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "pubg-cafe",
+  "name": "pubg-cafe-api",
   "main": "src/index.js",
   "compatibility_date": "2026-12-19",
   "compatibility_flags": ["nodejs_compat"],
@@ -16,7 +15,7 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_classes": ["MongoDBConnection"]
+      "new_sqlite_classes": ["MongoDBConnection"]
     }
   ]
 }
