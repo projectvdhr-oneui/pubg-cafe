@@ -89,8 +89,7 @@ app.post('/api/change-password', requireAuth, async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: 'Could not change password.' }); }
 });
 
-mongoose.set('serverSelectionTimeoutMS', 10000);
-mongoose.set('socketTimeoutMS', 45000);
+
 
 mongoose.connection.on('connected', () => {
   console.log('MongoDB connected');
