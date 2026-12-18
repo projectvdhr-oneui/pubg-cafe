@@ -89,6 +89,42 @@ app.post('/api/change-password', requireAuth, async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: 'Could not change password.' }); }
 });
 
-mongoose.connect(MONGODB_URI, { dbName: DB_NAME }).then(() => {
-  console.log('Connected to MongoDB'); app.listen(PORT, '0.0.0.0', () => console.log(`PUBG Café API listening on ${PORT}`));
-}).catch(e => { console.error('MongoDB connection failed:', e.message); process.exit(1); });
+mongoose.set('serverSelectionTimeoutMS', 10000);
+mongoose.set('socketTimeoutMS', 45000);
+
+mongoose.connection.on('connected', () => {
+  console.log('MongoDB connected');
+});
+
+mongoose.connection.on('disconnected', () => {
+  console.log('MongoDB disconnected. Waiting for reconnection...');
+});
+
+mongoose.connection.on('reconnected', () => {
+  console.log('MongoDB reconnected successfully');
+});
+
+mongoose.connection.on('error', (err) => {
+  console.error('MongoDB error:', err.message);
+});
+
+async function startServer() {
+  try {
+    await mongoose.connect(MONGODB_URI, {
+      dbName: DB_NAME,
+      maxPoolSize: 10,
+      minPoolSize: 0,
+      serverSelectionTimeoutMS: 10000,
+      socketTimeoutMS: 45000
+    });
+
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`PUBG Café API listening on ${PORT}`);
+    });
+  } catch (err) {
+    console.error('MongoDB initial connection failed:', err.message);
+    setTimeout(startServer, 10000);
+  }
+}
+
+startServer();
