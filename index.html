@@ -802,7 +802,24 @@ function lkSave(k,rm){
   else{const v=$('#lkn').value.trim();if(v.length<4)return toast('PIN needs 4 or more characters');S.lk[k]=v;ul[k]=1}
   save();closeM();toast(rm?'Lock removed':'Lock saved');set()}
 function exportD(){const b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pubg-cafe-backup.json';a.click()}
-function importD(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.p)||!Array.isArray(d.o))throw 0;S=d;save();location.reload()}catch(e){toast('Not a valid backup file')}};r.readAsText(f)}
+async function importD(i){
+ const f=i.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=async()=>{
+  const oldS=S;
+  try{
+   const d=JSON.parse(r.result);
+   if(!d||!Array.isArray(d.p)||!Array.isArray(d.o))throw new Error('Not a valid backup file');
+   if(!apiToken)throw new Error('Please log in again before restoring.');
+   S=d;normalizeState();
+   await apiRequest('/api/state',{method:'PUT',body:JSON.stringify({state:S})});
+   L.cc=JSON.stringify(S);
+   toast('Backup restored successfully');
+   location.reload();
+  }catch(e){S=oldS;toast(e.message||'Restore failed');}
+ };
+ r.readAsText(f);
+}
 function saveT(){const v=$('#tn').value.replace(/['"<>]/g,'').trim();if(!v)return toast('Enter at least one table');S.tn=v;tbl=null;save();toast('Tables saved')}
 async function saveP(){const oldPassword=$('#opw').value,newPassword=$('#np').value;if(newPassword.length<8)return toast('Use at least 8 characters');try{const d=await apiRequest('/api/change-password',{method:'POST',body:JSON.stringify({oldPassword,newPassword})});apiToken=d.token;sessionStorage.setItem('pubgcafe_token',apiToken);$('#opw').value='';$('#np').value='';toast('Shared password changed')}catch(e){toast(e.message)}}
 </script></body></html>
