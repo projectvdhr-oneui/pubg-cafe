@@ -1,0 +1,22 @@
+
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pubg-cafe",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MONGODB_CONNECTION",
+        "class_name": "MongoDBConnection"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_classes": ["MongoDBConnection"]
+    }
+  ]
+}
