@@ -3,8 +3,7 @@
   "name": "pubg-cafe-api",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
-  "dependencies": {
+   "dependencies": {
     "bcryptjs": "^2.4.3",
     "jsonwebtoken": "^9.0.2",
     "mongodb": "^6.15.0"
