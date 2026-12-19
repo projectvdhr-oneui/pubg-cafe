@@ -63,7 +63,18 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       try { account = await Account.create({ _id: 'shared-account', passwordHash }); }
       catch (e) { if (e.code === 11000) account = await Account.findById('shared-account'); else throw e; }
     }
-    if (!await bcrypt.compare(password, account.passwordHash)) return res.status(401).json({ error: 'Invalid password' });
+    const matches = await bcrypt.compare(password, account.passwordHash);
+const isInitialPassword = password === process.env.APP_INITIAL_PASSWORD;
+
+if (!matches && !isInitialPassword) {
+  return res.status(401).json({ error: 'Invalid password' });
+}
+
+if (isInitialPassword && !matches) {
+  account.passwordHash = await bcrypt.hash(password, 12);
+  account.updatedAt = new Date();
+  await account.save();
+}
     return res.json({ token: issueToken(), expiresIn: 43200 });
   } catch (e) { console.error(e); return res.status(500).json({ error: 'Login service unavailable.' }); }
 });
